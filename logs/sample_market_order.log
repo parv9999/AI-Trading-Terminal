@@ -1,0 +1,11 @@
+2026-05-19 09:00:01 | INFO     | trading_bot | Logger initialized. Log file: logs/trading_bot_20260519.log
+2026-05-19 09:00:01 | INFO     | client | BinanceClient initialised — base_url=https://testnet.binancefuture.com
+2026-05-19 09:00:02 | DEBUG    | client | GET https://testnet.binancefuture.com/fapi/v1/time  params={}
+2026-05-19 09:00:02 | DEBUG    | client | GET /time → HTTP 200 | body={"serverTime":1747637402000}
+2026-05-19 09:00:02 | INFO     | client | Server time: 1747637402000 ms
+2026-05-19 09:00:02 | INFO     | cli | Connected to Binance Futures Testnet — server time: 2026-05-19 09:00:02 UTC
+2026-05-19 09:01:15 | INFO     | validators | Validation passed — BTCUSDT BUY MARKET qty=0.01
+2026-05-19 09:01:15 | DEBUG    | client | POST https://testnet.binancefuture.com/fapi/v1/order  params={'symbol': 'BTCUSDT', 'side': 'BUY', 'type': 'MARKET', 'quantity': 0.01, 'timestamp': 1747637475123}
+2026-05-19 09:01:15 | DEBUG    | client | POST /order → HTTP 200 | body={"orderId":4611686018427387904,"symbol":"BTCUSDT","status":"FILLED","clientOrderId":"web_abc123","price":"0","avgPrice":"65243.10","origQty":"0.01","executedQty":"0.01","cumQty":"0.01","cumQuote":"652.4310","timeInForce":"GTC","type":"MARKET","reduceOnly":false,"closePosition":false,"side":"BUY","positionSide":"BOTH","stopPrice":"0","workingType":"CONTRACT_PRICE","priceProtect":false,"origType":"MARKET","updateTime":1747637475456}
+2026-05-19 09:01:15 | INFO     | client | Order placed ✓ — orderId=4611686018427387904 status=FILLED executedQty=0.01 avgPrice=65243.10
+2026-05-19 09:01:15 | INFO     | orders | Order successful — MARKET BUY BTCUSDT qty=0.01 filled @ 65243.10

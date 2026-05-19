@@ -1,0 +1,7 @@
+2026-05-19 09:15:00 | INFO     | trading_bot | Logger initialized. Log file: logs/trading_bot_20260519.log
+2026-05-19 09:15:00 | INFO     | client | BinanceClient initialised — base_url=https://testnet.binancefuture.com
+2026-05-19 09:15:01 | INFO     | validators | Validation passed — ETHUSDT SELL LIMIT qty=0.5
+2026-05-19 09:15:01 | DEBUG    | client | POST https://testnet.binancefuture.com/fapi/v1/order  params={'symbol': 'ETHUSDT', 'side': 'SELL', 'type': 'LIMIT', 'quantity': 0.5, 'price': 3200.0, 'timeInForce': 'GTC', 'timestamp': 1747638301000}
+2026-05-19 09:15:01 | DEBUG    | client | POST /order → HTTP 200 | body={"orderId":4611686018427399001,"symbol":"ETHUSDT","status":"NEW","clientOrderId":"x-abc456","price":"3200.00","avgPrice":"0","origQty":"0.5","executedQty":"0","cumQty":"0","cumQuote":"0","timeInForce":"GTC","type":"LIMIT","reduceOnly":false,"closePosition":false,"side":"SELL","positionSide":"BOTH","stopPrice":"0","workingType":"CONTRACT_PRICE","priceProtect":false,"origType":"LIMIT","updateTime":1747638301234}
+2026-05-19 09:15:01 | INFO     | client | Order placed ✓ — orderId=4611686018427399001 status=NEW executedQty=0 avgPrice=0
+2026-05-19 09:15:01 | INFO     | orders | Order successful — LIMIT SELL ETHUSDT qty=0.5 @ 3200.0 [status=NEW, resting in order book]

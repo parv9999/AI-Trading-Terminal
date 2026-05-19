@@ -1,0 +1,16 @@
+# PrimeTrade Bot — Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# HTTP client with retry support
+requests>=2.31.0
+
+# Environment variable management
+python-dotenv>=1.0.0
+
+# urllib3 is a dependency of requests but we pin for retry strategy
+urllib3>=2.0.0
+
+# Web UI — FastAPI + Uvicorn ASGI server
+fastapi>=0.111.0
+uvicorn>=0.29.0
+python-multipart>=0.0.9

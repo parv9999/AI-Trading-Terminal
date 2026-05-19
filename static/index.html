@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrimeTrade Bot — Dashboard</title>
+  <meta name="description" content="Binance Futures Testnet trading bot dashboard" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
+  <!-- TradingView Lightweight Charts — free, open-source candlestick library -->
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+  <!-- ── Header ──────────────────────────────────────────────── -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">
+        <div class="logo-mark">PT</div>
+        <span class="logo-text">Prime<span>Trade</span></span>
+      </div>
+      <div class="network-badge" id="networkBadge">
+        <span class="dot"></span> Connecting…
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="price-badge" id="priceBadge">
+        <span class="price-symbol" id="priceSymbol">BTCUSDT</span>
+        <span class="price-value" id="livePrice">—</span>
+        <span class="price-change" id="priceChange"></span>
+      </div>
+      <button class="theme-toggle" id="themeToggle" title="Toggle light/dark mode">🌙</button>
+      <button class="btn-icon" id="refreshBtn" title="Refresh account">↺</button>
+      <div class="server-time" id="serverTime">--:--:-- UTC</div>
+    </div>
+  </header>
+
+  <!-- ── Main Layout ─────────────────────────────────────────── -->
+  <main class="main">
+
+    <!-- ── Account Cards ─────────────────────────────────────── -->
+    <section class="cards-row">
+      <div class="card" id="cardWallet">
+        <div class="card-label">Wallet Balance</div>
+        <div class="card-value" id="walletBalance">—</div>
+        <div class="card-unit">USDT</div>
+      </div>
+      <div class="card" id="cardAvailable">
+        <div class="card-label">Available Balance</div>
+        <div class="card-value" id="availableBalance">—</div>
+        <div class="card-unit">USDT</div>
+      </div>
+      <div class="card" id="cardPnl">
+        <div class="card-label">Unrealized PnL</div>
+        <div class="card-value" id="unrealizedPnl">—</div>
+        <div class="card-unit">USDT</div>
+      </div>
+      <div class="card" id="cardOrders">
+        <div class="card-label">Open Orders</div>
+        <div class="card-value" id="openOrdersCount">—</div>
+        <div class="card-unit">active</div>
+      </div>
+    </section>
+
+    <!-- ── Live Chart ───────────────────────────────────────────── -->
+    <section class="panel chart-panel">
+      <div class="panel-header">
+        <div class="chart-header-left">
+          <h2 class="panel-title" id="chartTitle">BTCUSDT</h2>
+          <div class="price-detail">
+            <span class="chart-price" id="chartPrice">—</span>
+            <span class="chart-change" id="chartChange"></span>
+          </div>
+        </div>
+        <div class="interval-group">
+          <button class="interval-btn active" data-interval="1m">1m</button>
+          <button class="interval-btn" data-interval="5m">5m</button>
+          <button class="interval-btn" data-interval="15m">15m</button>
+          <button class="interval-btn" data-interval="1h">1h</button>
+          <button class="interval-btn" data-interval="4h">4h</button>
+          <button class="interval-btn" data-interval="1d">1D</button>
+        </div>
+      </div>
+      <div id="chartContainer" class="chart-container"></div>
+    </section>
+
+    <!-- ── Two-column layout ──────────────────────────────────── -->
+    <div class="columns">
+
+      <!-- ── Order Form ───────────────────────────────────────── -->
+      <section class="panel" id="orderPanel">
+        <div class="panel-header">
+          <h2 class="panel-title">Place Order</h2>
+          <div class="toggle-group">
+            <button class="toggle-btn active" id="toggleBuy" data-side="BUY">BUY</button>
+            <button class="toggle-btn" id="toggleSell" data-side="SELL">SELL</button>
+          </div>
+        </div>
+
+        <form id="orderForm" autocomplete="off">
+          <input type="hidden" id="orderSide" value="BUY" />
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="symbolSelect">Symbol</label>
+              <select id="symbolSelect">
+                <option value="BTCUSDT">BTCUSDT</option>
+                <option value="ETHUSDT">ETHUSDT</option>
+                <option value="BNBUSDT">BNBUSDT</option>
+                <option value="SOLUSDT">SOLUSDT</option>
+                <option value="XRPUSDT">XRPUSDT</option>
+                <option value="ADAUSDT">ADAUSDT</option>
+                <option value="DOGEUSDT">DOGEUSDT</option>
+                <option value="DOTUSDT">DOTUSDT</option>
+                <option value="LTCUSDT">LTCUSDT</option>
+                <option value="LINKUSDT">LINKUSDT</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="typeSelect">Order Type</label>
+              <select id="typeSelect">
+                <option value="MARKET">MARKET</option>
+                <option value="LIMIT">LIMIT</option>
+                <option value="STOP_MARKET">STOP MARKET</option>
+                <option value="STOP_LIMIT">STOP LIMIT</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="quantityInput">Quantity</label>
+              <input type="number" id="quantityInput" placeholder="0.01" min="0.001" step="0.001" />
+            </div>
+            <div class="form-group" id="priceGroup">
+              <label for="priceInput">Limit Price <span class="optional">(USDT)</span></label>
+              <input type="number" id="priceInput" placeholder="65000" min="0" step="0.01" />
+            </div>
+          </div>
+
+          <div class="form-group" id="stopPriceGroup" style="display:none;">
+            <label for="stopPriceInput">Stop Price <span class="optional">(USDT)</span></label>
+            <input type="number" id="stopPriceInput" placeholder="60000" min="0" step="0.01" />
+          </div>
+
+          <div class="form-row form-row-checks">
+            <label class="checkbox-label">
+              <input type="checkbox" id="dryRunCheck" />
+              <span>Dry Run (no submission)</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="reduceOnlyCheck" />
+              <span>Reduce Only</span>
+            </label>
+          </div>
+
+          <button type="submit" class="btn-submit" id="submitBtn">
+            <span id="submitText">Place BUY Order</span>
+            <span id="submitSpinner" class="spinner" style="display:none;"></span>
+          </button>
+        </form>
+      </section>
+
+      <!-- ── Right Column ──────────────────────────────────────── -->
+      <div class="right-col">
+
+        <!-- Open Orders Table -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Open Orders</h2>
+            <button class="btn-sm" id="refreshOrdersBtn">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table class="orders-table">
+              <thead>
+                <tr>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Type</th>
+                  <th>Qty</th>
+                  <th>Price</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="ordersTableBody">
+                <tr class="empty-row"><td colspan="6">No open orders</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Live Positions P&L Panel -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Live Positions <span class="positions-count" id="positionsCount"></span></h2>
+            <div class="header-actions">
+              <span class="refresh-indicator" id="posRefreshIndicator">Live</span>
+            </div>
+          </div>
+          <div id="positionsContainer">
+            <div class="empty-positions" id="emptyPositions">No open positions</div>
+          </div>
+        </section>
+
+        <!-- Event Log -->
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">Event Log</h2>
+            <button class="btn-sm" id="clearLogBtn">Clear</button>
+          </div>
+          <div class="log-terminal" id="logTerminal">
+            <div class="log-entry log-info">⚡ PrimeTrade Bot started. Ready to trade.</div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ── Toast Notification ─────────────────────────────────── -->
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/app.js?v=3"></script>
+</body>
+</html>

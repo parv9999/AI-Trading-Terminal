@@ -1,0 +1,7 @@
+2026-05-19 09:30:00 | INFO     | trading_bot | Logger initialized. Log file: logs/trading_bot_20260519.log
+2026-05-19 09:30:00 | INFO     | client | BinanceClient initialised — base_url=https://testnet.binancefuture.com
+2026-05-19 09:30:01 | INFO     | validators | Validation passed — BTCUSDT BUY STOP_MARKET qty=0.01
+2026-05-19 09:30:01 | DEBUG    | client | POST https://testnet.binancefuture.com/fapi/v1/order  params={'symbol': 'BTCUSDT', 'side': 'BUY', 'type': 'STOP_MARKET', 'quantity': 0.01, 'stopPrice': 68000.0, 'timestamp': 1747639801000}
+2026-05-19 09:30:01 | DEBUG    | client | POST /order → HTTP 200 | body={"orderId":4611686018427405123,"symbol":"BTCUSDT","status":"NEW","clientOrderId":"x-stop999","price":"0","avgPrice":"0","origQty":"0.01","executedQty":"0","cumQty":"0","cumQuote":"0","timeInForce":"GTC","type":"STOP_MARKET","reduceOnly":false,"closePosition":false,"side":"BUY","positionSide":"BOTH","stopPrice":"68000.0","workingType":"CONTRACT_PRICE","priceProtect":false,"origType":"STOP_MARKET","updateTime":1747639801789}
+2026-05-19 09:30:01 | INFO     | client | Order placed ✓ — orderId=4611686018427405123 status=NEW executedQty=0 avgPrice=0
+2026-05-19 09:30:01 | INFO     | orders | Order successful — STOP_MARKET BUY BTCUSDT qty=0.01 stop=68000.0 [waiting for trigger]
