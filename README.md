@@ -347,4 +347,4 @@ Sample logs are included in `logs/`:
 
 ---
 
-*Built by a candidate for Primetrade.ai Stock Market Trading Internship, May 2026.*
+*Built by a Parv Chauhan(VIT Bhopal)
