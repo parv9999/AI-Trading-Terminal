@@ -24,14 +24,18 @@ from pydantic import BaseModel, Field
 
 from bot.client import BinanceClient, BinanceAPIError, NetworkError
 from bot.orders import place_order
+from bot.orders import place_market_order, place_limit_order, place_stop_order
 from bot.validators import ValidationError
 from bot.logging_config import setup_logger
+from bot.autotrader import AutoTrader
+from bot.nlp_sentiment import SentimentAnalyzer
 
 load_dotenv()
 logger = setup_logger("web_app")
 
 _client: Optional[BinanceClient] = None
 
+sentiment_analyzer = None
 
 def get_client() -> BinanceClient:
     global _client
@@ -45,6 +49,15 @@ def get_client() -> BinanceClient:
             )
         _client = BinanceClient(api_key=api_key, api_secret=api_secret)
     return _client
+
+_autotrader: Optional[AutoTrader] = None
+
+def get_autotrader() -> AutoTrader:
+    global _autotrader
+    if _autotrader is None:
+        client = get_client()
+        _autotrader = AutoTrader(client=client, symbol="BTCUSDT", quantity=0.005, interval_seconds=60)
+    return _autotrader
 
 
 class OrderRequest(BaseModel):
@@ -193,6 +206,72 @@ async def create_order(req: OrderRequest):
         # Catch unexpected errors and return JSON (not plain text 500)
         logger.exception("Unexpected error in create_order")
         raise HTTPException(status_code=500, detail=f"{type(exc).__name__}: {str(exc)}")
+
+
+@app.post("/api/autotrader/start")
+async def start_autotrader():
+    try:
+        trader = get_autotrader()
+        trader.start()
+        return {"success": True, "message": "AutoTrader started."}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+@app.post("/api/ai/stop")
+def stop_ai():
+    global _autotrader
+    if _autotrader:
+        _autotrader.stop()
+    return {"status": "stopped"}
+
+@app.get("/api/news")
+def api_news():
+    global sentiment_analyzer
+    if sentiment_analyzer is None:
+        try:
+            from bot.nlp_sentiment import SentimentAnalyzer
+            sentiment_analyzer = SentimentAnalyzer()
+        except Exception as e:
+            return {"headlines": [], "average_score": 0.0, "error": str(e)}
+    return sentiment_analyzer.get_market_sentiment()
+
+@app.get("/api/orderbook")
+def api_orderbook(symbol: str = "BTCUSDT", limit: int = 20):
+    try:
+        client = get_client()
+        data = client._get("/depth", params={"symbol": symbol, "limit": limit}, signed=False)
+        return {"bids": data.get("bids", []), "asks": data.get("asks", [])}
+    except Exception as e:
+        logger.error(f"Error fetching orderbook: {e}")
+        return {"bids": [], "asks": []}
+
+@app.get("/api/autotrader/status")
+async def autotrader_status():
+    try:
+        if _autotrader is None:
+            return {"running": False, "last_prediction": None, "signal_history": [], "pnl_history": []}
+        return _autotrader.get_status()
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+class ChatRequest(BaseModel):
+    message: str
+
+_analyst = None
+
+@app.post("/api/chat")
+async def chat_with_analyst(req: ChatRequest):
+    global _analyst
+    if _analyst is None:
+        try:
+            from bot.ai_analyst import AIAnalyst
+            _analyst = AIAnalyst(model_name="llama3.1")
+        except Exception as e:
+            return {"response": f"Error starting AI Analyst (is Ollama running?): {e}"}
+    
+    response = _analyst.ask(req.message)
+    return {"response": response}
+
 
 
 if __name__ == "__main__":

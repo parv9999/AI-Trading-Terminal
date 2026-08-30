@@ -14,3 +14,16 @@ urllib3>=2.0.0
 fastapi>=0.111.0
 uvicorn>=0.29.0
 python-multipart>=0.0.9
+
+# ML & Data Science
+pandas>=2.0.0
+numpy>=1.24.0
+scikit-learn>=1.3.0
+torch>=2.0.0
+transformers>=4.30.0
+xgboost>=2.0.0
+
+# LangChain & LLM Agents
+langchain>=0.2.0
+langchain-community>=0.2.0
+langchain-ollama>=0.1.0

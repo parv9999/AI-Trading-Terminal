@@ -109,7 +109,9 @@ class BinanceClient:
                 "Content-Type": "application/json",
             }
         )
+        self.time_offset = 0
         logger.info("BinanceClient initialised — base_url=%s", self.base_url)
+        self.sync_time()
 
     # ── Signing ───────────────────────────────────────────────────────────────
     def _sign(self, params: dict) -> dict:
@@ -120,7 +122,7 @@ class BinanceClient:
           1. A 'timestamp' field (Unix ms)
           2. A 'signature' field = HMAC_SHA256(secret, query_string)
         """
-        params["timestamp"] = int(time.time() * 1000)
+        params["timestamp"] = int(time.time() * 1000) + getattr(self, 'time_offset', 0)
         query_string = urllib.parse.urlencode(params)
         signature = hmac.new(
             self._api_secret,
@@ -288,6 +290,16 @@ class BinanceClient:
         server_time = data["serverTime"]
         logger.info("Server time: %s ms", server_time)
         return server_time
+
+    def sync_time(self) -> None:
+        """
+        Synchronise local time offset with Binance server time to prevent
+        HTTP 400 -1021 Timestamp errors on signed requests.
+        """
+        server_time = self.get_server_time()
+        local_time = int(time.time() * 1000)
+        self.time_offset = server_time - local_time
+        logger.info("Time synced. Offset adjusted by: %s ms", self.time_offset)
 
     def get_account_info(self) -> dict:
         """

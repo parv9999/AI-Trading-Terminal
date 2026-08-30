@@ -4,6 +4,9 @@ const API = {
   ping:    () => fetch('/api/ping').then(r => r.json()),
   account: () => fetch('/api/account').then(r => r.json()),
   orders:  (symbol) => fetch(`/api/orders${symbol ? '?symbol=' + symbol : ''}`).then(r => r.json()),
+  autotraderStatus: () => fetch('/api/autotrader/status').then(r => r.json()),
+  autotraderStart: () => fetch('/api/autotrader/start', { method: 'POST' }).then(r => r.json()),
+  autotraderStop: () => fetch('/api/autotrader/stop', { method: 'POST' }).then(r => r.json()),
   placeOrder: async (data) => {
     const r = await fetch('/api/order', {
       method: 'POST',
@@ -61,6 +64,11 @@ const els = {
   refreshBtn:      $('refreshBtn'),
   refreshOrdersBtn: $('refreshOrdersBtn'),
   clearLogBtn:     $('clearLogBtn'),
+  btnAiStart:      $('btnAiStart'),
+  btnAiStop:       $('btnAiStop'),
+  aiStatusText:    $('aiStatusText'),
+  aiLastSignal:    $('aiLastSignal'),
+  aiPredPrice:     $('aiPredPrice'),
 };
 
 /* ── Logging ───────────────────────────────────────────────────── */
@@ -608,6 +616,161 @@ function startPositionPolling() {
   positionsPollTimer = setInterval(loadPositions, 2000);
 }
 
+/* ── AI Autotrading ────────────────────────────────────────────── */
+let aiPollTimer = null;
+async function loadAiStatus() {
+  try {
+    const data = await API.autotraderStatus();
+    if (data.running) {
+      els.aiStatusText.textContent = 'Running';
+      els.aiStatusText.style.color = 'var(--green)';
+      els.btnAiStart.classList.add('active');
+      els.btnAiStop.classList.remove('active');
+    } else {
+      els.aiStatusText.textContent = 'Stopped';
+      els.aiStatusText.style.color = 'var(--red)';
+      els.btnAiStart.classList.remove('active');
+      els.btnAiStop.classList.add('active');
+    }
+
+    if (data.last_prediction) {
+      const sig = data.last_prediction.signal;
+      els.aiLastSignal.textContent = sig;
+      els.aiLastSignal.style.color = sig === 'BUY' ? 'var(--green)' : (sig === 'SELL' ? 'var(--red)' : '');
+      els.aiPredPrice.textContent = fmt(data.last_prediction.predicted_price);
+      
+      const conf = data.last_prediction.confidence;
+      if (conf !== undefined && $('aiConfidence')) {
+        $('aiConfidence').textContent = conf.toFixed(2) + '%';
+        $('aiConfidence').style.color = conf > 80 ? 'var(--green)' : 'var(--yellow)';
+      }
+      
+      if (data.last_prediction.xgb_prediction !== undefined && $('aiDiagnostics')) {
+        $('aiDiagnostics').style.display = 'block';
+        $('diagXgb').innerHTML = `${fmt(data.last_prediction.xgb_prediction)} <span style="color:var(--green); font-size:0.9em; margin-left:5px;">(🟢 Online)</span>`;
+        $('diagRf').innerHTML = `${fmt(data.last_prediction.rf_prediction)} <span style="color:var(--green); font-size:0.9em; margin-left:5px;">(🟢 Online)</span>`;
+        const variance = Math.abs(data.last_prediction.xgb_prediction - data.last_prediction.rf_prediction);
+        $('diagVariance').textContent = `$${fmt(variance)} variance`;
+      }
+    }
+    
+    // Draw markers
+    if (data.signal_history && candleSeries) {
+      // deduplicate markers by time just in case
+      const unique = data.signal_history.filter((v,i,a)=>a.findIndex(t=>(t.time === v.time))===i);
+      try { candleSeries.setMarkers(unique); } catch (e) {}
+    }
+    
+    // Draw PnL Chart
+    if (data.pnl_history && data.pnl_history.length > 0 && typeof Plotly !== 'undefined' && $('pnlChartContainer')) {
+      const x = data.pnl_history.map(d => new Date(d.time * 1000));
+      const y = data.pnl_history.map(d => d.value);
+      
+      const trace = {
+        x: x,
+        y: y,
+        type: 'scatter',
+        mode: 'lines',
+        line: { color: '#2962ff', width: 2 },
+        fill: 'tozeroy',
+        fillcolor: 'rgba(41, 98, 255, 0.1)'
+      };
+      
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const layout = {
+        margin: { t: 10, b: 20, l: 40, r: 10 },
+        paper_bgcolor: 'transparent',
+        plot_bgcolor: 'transparent',
+        xaxis: { gridcolor: isDark ? '#30363d' : '#e0e3eb', tickfont: {color: isDark ? '#8b949e' : '#787b86'} },
+        yaxis: { gridcolor: isDark ? '#30363d' : '#e0e3eb', tickfont: {color: isDark ? '#8b949e' : '#787b86'} },
+      };
+      
+      Plotly.react('pnlChartContainer', [trace], layout, {displayModeBar: false});
+    }
+  } catch (e) {
+    // Silent fail
+  }
+}
+
+function startAiPolling() {
+  if (aiPollTimer) clearInterval(aiPollTimer);
+  loadAiStatus();
+  aiPollTimer = setInterval(loadAiStatus, 3000);
+}
+
+els.btnAiStart.addEventListener('click', async () => {
+  try {
+    await API.autotraderStart();
+    showToast('AI Autotrading started', 'success');
+    log('AI Autotrading started', 'success');
+    loadAiStatus();
+  } catch (e) {
+    showToast('Failed to start AI', 'error');
+  }
+});
+
+els.btnAiStop.addEventListener('click', async () => {
+  try {
+    await API.autotraderStop();
+    showToast('AI Autotrading stopped', 'info');
+    log('AI Autotrading stopped', 'info');
+    loadAiStatus();
+  } catch (e) {
+    showToast('Failed to stop AI', 'error');
+  }
+});
+
+/* ── New Institutional Features Polling ────────────────────────────────────────────── */
+async function pollOrderbook() {
+  try {
+    const data = await fetch('/api/orderbook?symbol=' + currentChartSymbol).then(r => r.json());
+    const asksBody = $('orderbookAsks');
+    const bidsBody = $('orderbookBids');
+    if (!asksBody || !bidsBody || !data.asks || !data.bids) return;
+    
+    const asks = data.asks.slice(0, 15).reverse();
+    const bids = data.bids.slice(0, 15);
+    
+    let asksHtml = ''; let asksTotal = 0;
+    asks.forEach(a => {
+      const p = parseFloat(a[0]); const q = parseFloat(a[1]); asksTotal += q;
+      asksHtml += `<tr><td>${p.toFixed(2)}</td><td>${q.toFixed(4)}</td><td>${asksTotal.toFixed(4)}</td></tr>`;
+    });
+    asksBody.innerHTML = asksHtml;
+
+    let bidsHtml = ''; let bidsTotal = 0;
+    bids.forEach(b => {
+      const p = parseFloat(b[0]); const q = parseFloat(b[1]); bidsTotal += q;
+      bidsHtml += `<tr><td>${p.toFixed(2)}</td><td>${q.toFixed(4)}</td><td>${bidsTotal.toFixed(4)}</td></tr>`;
+    });
+    bidsBody.innerHTML = bidsHtml;
+  } catch (e) {}
+}
+
+async function pollNews() {
+  try {
+    const data = await fetch('/api/news').then(r => r.json());
+    const container = $('newsTickerContainer');
+    if (!container || !data.headlines || data.headlines.length === 0) return;
+    
+    const sentiment = data.average_score >= 0 ? 'BULLISH' : 'BEARISH';
+    const color = data.average_score >= 0 ? 'var(--green)' : 'var(--red)';
+    
+    let html = `<span style="color:${color}; font-weight:bold; margin-right:20px;">[Avg Score: ${data.average_score.toFixed(2)} ${sentiment}]</span>`;
+    
+    if ($('diagBert')) {
+      $('diagBert').innerHTML = `${sentiment} (${data.average_score.toFixed(2)}) <span style="color:var(--green); font-size:0.9em; margin-left:5px;">(🟢 Online)</span>`;
+    }
+    
+    data.headlines.forEach(h => {
+      const hColor = h.score >= 0 ? 'var(--green)' : 'var(--red)';
+      html += `<span style="color:${hColor}; margin-right:5px;">[${h.score > 0 ? '+' : ''}${h.score.toFixed(2)}]</span><span style="margin-right: 30px;">${h.text}</span>`;
+    });
+    
+    container.innerHTML = `<marquee scrollamount="4">${html}</marquee>`;
+  } catch (e) {}
+}
+
 /* ── Init ──────────────────────────────────────────────────────── */
 (async function init() {
   updateFormFields();
@@ -616,6 +779,59 @@ function startPositionPolling() {
   await loadOrders();
   await initChart('BTCUSDT', '1m');
   startPositionPolling();
+  startAiPolling();
+  setInterval(pollOrderbook, 2000);
+  setInterval(pollNews, 30000);
+  pollOrderbook();
+  pollNews();
+  setupChatbot();
 })();
+
+/* ── LangChain Chatbot ─────────────────────────────────────────── */
+function setupChatbot() {
+  const btn = $('chatSendBtn');
+  const input = $('chatInput');
+  if (!btn || !input) return;
+  
+  btn.addEventListener('click', sendChatMessage);
+  input.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter') sendChatMessage();
+  });
+}
+
+async function sendChatMessage() {
+  const input = $('chatInput');
+  const history = $('chatHistory');
+  const msg = input.value.trim();
+  if (!msg) return;
+  
+  // Append user msg
+  history.innerHTML += `<div style="align-self: flex-end; background: var(--blue); color: white; padding: 8px 12px; border-radius: 4px; max-width: 80%;"><strong>You:</strong> ${msg}</div>`;
+  input.value = '';
+  history.scrollTop = history.scrollHeight;
+  
+  // Append loading
+  const loaderId = 'loader_' + Date.now();
+  history.innerHTML += `<div id="${loaderId}" style="align-self: flex-start; background: var(--bg2); padding: 8px 12px; border-radius: 4px; border: 1px solid var(--border-color);"><em>AI is thinking...</em></div>`;
+  history.scrollTop = history.scrollHeight;
+  
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: msg })
+    });
+    const data = await res.json();
+    
+    $(loaderId).remove();
+    // Convert newlines to <br> for HTML rendering
+    const formattedRes = data.response.replace(/\n/g, '<br>');
+    history.innerHTML += `<div style="align-self: flex-start; background: var(--bg2); padding: 8px 12px; border-radius: 4px; max-width: 90%; border: 1px solid var(--border-color); line-height: 1.4;"><strong>AI Analyst:</strong><br>${formattedRes}</div>`;
+  } catch (e) {
+    $(loaderId).remove();
+    history.innerHTML += `<div style="align-self: flex-start; color: var(--red); padding: 8px 12px;">Error connecting to AI Analyst.</div>`;
+  }
+  history.scrollTop = history.scrollHeight;
+}
 
 

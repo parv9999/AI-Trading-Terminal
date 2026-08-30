@@ -1,15 +1,17 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>PrimeTrade Bot — Dashboard</title>
   <meta name="description" content="Binance Futures Testnet trading bot dashboard" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/style.css?v=3" />
-  <!-- TradingView Lightweight Charts — free, open-source candlestick library -->
+  <!-- TradingView Lightweight Charts -->
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <!-- Plotly.js -->
+  <script src="https://cdn.plot.ly/plotly-2.32.0.min.js"></script>
 </head>
 <body>
   <!-- ── Header ──────────────────────────────────────────────── -->
@@ -17,7 +19,7 @@
     <div class="header-left">
       <div class="logo">
         <div class="logo-mark">PT</div>
-        <span class="logo-text">Prime<span>Trade</span></span>
+        <span class="logo-text">PRIME<span>TERMINAL</span></span>
       </div>
       <div class="network-badge" id="networkBadge">
         <span class="dot"></span> Connecting…
@@ -80,8 +82,26 @@
           <button class="interval-btn" data-interval="4h">4h</button>
           <button class="interval-btn" data-interval="1d">1D</button>
         </div>
+        </div>
       </div>
-      <div id="chartContainer" class="chart-container"></div>
+      
+      <div style="display: flex; gap: 18px; margin-top: 10px;">
+        <!-- Left: Candlestick Chart -->
+        <div id="chartContainer" class="chart-container" style="flex: 3;"></div>
+        <!-- Right: Orderbook -->
+        <div id="orderbookContainer" style="flex: 1; background: var(--bg2); border: 1px solid var(--border); overflow-y: auto; max-height: 360px;">
+          <table class="orders-table" style="width: 100%; font-size: 11px;">
+            <thead>
+              <tr><th>Price</th><th>Size</th><th>Total</th></tr>
+            </thead>
+            <tbody id="orderbookAsks" style="color: var(--red);"></tbody>
+            <tbody id="orderbookBids" style="color: var(--green);"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- PnL History Plotly Chart -->
+      <div id="pnlChartContainer" style="width: 100%; height: 200px; margin-top: 18px; border-top: 1px solid var(--border); padding-top: 10px;"></div>
     </section>
 
     <!-- ── Two-column layout ──────────────────────────────────── -->
@@ -164,6 +184,44 @@
       <!-- ── Right Column ──────────────────────────────────────── -->
       <div class="right-col">
 
+        <!-- ── AI Autotrading Control ───────────────────────────── -->
+        <section class="panel" id="aiPanel">
+          <div class="panel-header">
+            <h2 class="panel-title">⚡ AI AUTOTRADING TERMINAL</h2>
+            <div class="toggle-group">
+              <button class="toggle-btn" id="btnAiStart" style="color:var(--green);">START</button>
+              <button class="toggle-btn active" id="btnAiStop" style="color:var(--red);">STOP</button>
+            </div>
+          </div>
+          <div class="ai-status" style="padding: 15px; font-size: 14px;">
+            <p style="margin-bottom:8px"><strong>Status:</strong> <span id="aiStatusText" style="color:var(--red);">Stopped</span></p>
+            <p style="margin-bottom:8px"><strong>Confidence Gauge:</strong> <span id="aiConfidence">—</span></p>
+            <p style="margin-bottom:8px"><strong>Last Signal:</strong> <span id="aiLastSignal">—</span></p>
+            <p><strong>Predicted Next Price:</strong> <span id="aiPredPrice">—</span></p>
+            <div id="aiDiagnostics" style="margin-top: 15px; padding: 10px; background-color: var(--bg-dark); border: 1px solid var(--border-color); font-size: 0.85em; display: none;">
+              <div style="margin-bottom: 5px; color: var(--text-muted);"><strong>LIVE MODEL DIAGNOSTICS</strong></div>
+              <div style="margin-bottom: 5px;"><strong>🧠 XGBoost:</strong> <span id="diagXgb">Waiting...</span></div>
+              <div style="margin-bottom: 5px;"><strong>🌲 Random Forest:</strong> <span id="diagRf">Waiting...</span></div>
+              <div style="margin-bottom: 5px;"><strong>🗣️ BERT Sentiment:</strong> <span id="diagBert">Waiting...</span></div>
+              <div><strong>📊 Model Variance:</strong> <span id="diagVariance">—</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ── AI Analyst Chatbot ───────────────────────────── -->
+        <section class="panel" id="chatPanel">
+          <div class="panel-header">
+            <h2 class="panel-title">🧠 AI ANALYST (LangChain)</h2>
+          </div>
+          <div id="chatHistory" style="height: 250px; overflow-y: auto; padding: 15px; background: var(--bg-dark); font-size: 13px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--border-color);">
+            <div style="color: var(--text-muted); font-style: italic;">Chat session started. How can I help you analyze the market?</div>
+          </div>
+          <div style="display: flex; padding: 10px; background: var(--bg2);">
+            <input type="text" id="chatInput" placeholder="Ask the AI Analyst..." style="flex: 1; padding: 8px; border: 1px solid var(--border-color); background: var(--bg-dark); color: var(--text-color); font-family: var(--font-base);" />
+            <button id="chatSendBtn" class="btn-sm" style="margin-left: 8px; background: var(--blue);">Send</button>
+          </div>
+        </section>
+
         <!-- Open Orders Table -->
         <section class="panel">
           <div class="panel-header">
@@ -216,6 +274,16 @@
 
       </div>
     </div>
+    
+    <!-- ── News Sentiment Ticker (NLP/BERT) ───────────────────── -->
+    <section class="panel" style="margin-top: 18px;">
+      <div class="panel-header" style="background: var(--bg2); padding: 8px 18px;">
+        <h2 class="panel-title" style="font-size: 11px; color: var(--muted);">LIVE NLP SENTIMENT (BERT)</h2>
+      </div>
+      <div style="overflow: hidden; white-space: nowrap; padding: 10px; font-family: var(--mono); font-size: 12px;" id="newsTickerContainer">
+        Loading NLP Sentiment Models...
+      </div>
+    </section>
   </main>
 
   <!-- ── Toast Notification ─────────────────────────────────── -->
